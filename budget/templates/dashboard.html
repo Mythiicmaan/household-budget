@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block heading %}{{ sm.label }}{% endblock %}
 {% block content %}
+{% if home_title %}<h1 class="home-title">{{ home_title }}</h1>{% endif %}
 {% set month = sm.month %}
 {% include "_month_banner.html" %}
 

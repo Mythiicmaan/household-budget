@@ -109,6 +109,7 @@ def render(request: Request, name: str, ctx: dict | None = None, status_code: in
         "request": request,
         "toast": _decode_toast(request.cookies.get(TOAST_COOKIE)),
         "account_name": request.app.state.config.account_name,
+        "home_title": request.app.state.config.home_title,
         "today": date.today(),
         "nav": name.split(".")[0],
         "add_token": uuid.uuid4().hex,

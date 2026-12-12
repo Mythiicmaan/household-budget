@@ -51,6 +51,11 @@ class Config:
         return str(self.section("app").get("account_name", "Joint"))
 
     @property
+    def home_title(self) -> str:
+        """Optional heading at the top of the home page (empty: none)."""
+        return str(self.section("app").get("home_title", "")).strip()
+
+    @property
     def extra_allowed_hosts(self) -> list[str]:
         return [str(h).lower() for h in self.section("app").get("extra_allowed_hosts", [])]
 

@@ -476,3 +476,26 @@ def test_pages_render_in_a_process_started_before_asset_hashes(client, monkeypat
     r = client.get("/")
     assert r.status_code == 200
     assert "/static/app.css?v=0" in r.text
+
+
+def test_home_title_comes_from_config(tmp_path):
+    from budget.services.months import start_month as svc_start
+
+    (tmp_path / "config.toml").write_text(
+        CONFIG.replace(
+            'account_name = "Joint"', 'account_name = "Joint"\nhome_title = "Sample Budget"'
+        ),
+        encoding="utf-8",
+    )
+    app = create_app(Paths(tmp_path))
+    with local_client(app) as c:
+        with db(app) as s:
+            svc_start(s, 2027, 1, bank_balance_cents=100000)
+            s.commit()
+        assert '<h1 class="home-title">Sample Budget</h1>' in c.get("/").text
+        assert "home-title" not in c.get("/ledger").text  # home page only
+
+
+def test_no_home_title_by_default(client, jan):
+    page = client.get("/").text
+    assert "January 2027" in page and "home-title" not in page

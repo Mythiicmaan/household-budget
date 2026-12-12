@@ -8,6 +8,8 @@
 [app]
 # Label for the shared account that each check's remainder goes to.
 account_name = "Joint"
+# Optional big heading at the top of the home page, e.g. "Our Budget". Leave out for none.
+# home_title = "Our Budget"
 # Hosts allowed in the Host header besides localhost and *.ts.net (Tailscale).
 extra_allowed_hosts = []
 
