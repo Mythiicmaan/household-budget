@@ -127,13 +127,13 @@ def ledger_page(
     m: str | None = None,
     cat: str | None = None,
     pending: str | None = None,
+    q: str | None = None,
     s: Session = Depends(get_db),
 ):
     month = resolve_month(s, m)
     if month is None:
         return redirect("/")
-    q = active_txns_query(month.id)
-    entries = list(s.scalars(q))
+    entries = list(s.scalars(active_txns_query(month.id)))
     running = sum(t.amount_cents for t in entries)
     shown = entries
     cat_id = int(cat) if cat and cat.isdigit() else None
@@ -143,6 +143,8 @@ def ledger_page(
         shown = [t for t in shown if t.category_id == cat_id]
     if checkbox(pending):
         shown = [t for t in shown if t.is_outstanding]
+    search = (q or "").strip()[:100]
+    shown = ledger.search_txns(shown, search)
     cats = list(s.scalars(select(Category).order_by(Category.sort_order, Category.id)))
     return render(
         request,
@@ -155,6 +157,7 @@ def ledger_page(
             "filtered_total": sum(t.amount_cents for t in shown),
             "filter_cat": cat,
             "filter_pending": checkbox(pending),
+            "search": search,
             "all_categories": cats,
             "all_months": months.all_months(s),
         },

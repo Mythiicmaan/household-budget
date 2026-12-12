@@ -103,7 +103,7 @@ h3 { font-size: 0.95rem; }
 /* Forms */
 label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
 input, select, textarea, button { font: inherit; color: inherit; }
-input[type=text], input[type=date], input[type=number], input[type=password], input:not([type]), select, textarea {
+input[type=text], input[type=date], input[type=number], input[type=password], input[type=search], input:not([type]), select, textarea {
   width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--card); font-size: 16px; /* 16px stops iOS zoom */
 }
@@ -218,6 +218,10 @@ table.simple td.amt, table.simple th.amt { text-align: right; }
 .remainder { font-size: 1.15rem; font-weight: 800; }
 .grow { flex: 1; min-width: 0; }
 .bill-edit > summary { display: inline-block; margin-top: 4px; padding: 2px 0; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+.search-bar { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+.search-bar input[type=search] { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; padding: 10px 12px; }
+.search-bar .btn { flex: 0 0 auto; min-height: 44px; }
+.search-bar input[type=search]::-webkit-search-cancel-button { display: none; } /* Clear does this */
 .month-nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .month-nav a { white-space: nowrap; padding: 6px 12px; border-radius: 99px; background: var(--chip); color: var(--text); font-size: 0.85rem; }
 .month-nav a.on { background: var(--accent); color: #fff; }

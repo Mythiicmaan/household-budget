@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
@@ -9,10 +11,31 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from budget.models import Card, Month, MonthBill, Paycheck, PaycheckLine, Txn
+from budget.money import parse_money
 from budget.services import cards as card_svc
 from budget.services.common import BudgetError, ensure_editable, utcnow
 
 _UNSET = object()
+
+# What an amount looks like in the search box: "15.49", "$1,870", "-15.49".
+_AMOUNT = re.compile(r"[-\u2212]?\$?[-\u2212]?\d[\d,]*(?:\.\d{1,2})?")
+
+
+def search_txns(txns: Iterable[Txn], query: str) -> list[Txn]:
+    """Entries whose name or note contains ``query`` (any case), or whose amount is exactly
+    the amount typed (money in or out, so the sign doesn't matter). Order is kept."""
+    q = (query or "").strip()
+    if not q:
+        return list(txns)
+    cents = abs(parse_money(q)) if _AMOUNT.fullmatch(q) else None
+    needle = q.casefold()
+    return [
+        t
+        for t in txns
+        if needle in (t.description or "").casefold()
+        or needle in (t.note or "").casefold()
+        or (cents is not None and abs(t.amount_cents) == cents)
+    ]
 
 
 def _card_delta(txn: Txn) -> int:

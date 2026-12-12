@@ -8,14 +8,23 @@
   <div class="row">
     <div class="stat"><div class="label">Running surplus / deficit</div>
       <div class="value {{ 'pos' if running >= 0 else 'neg' }}">{{ running | money }}</div></div>
-    {% if filter_cat or filter_pending %}
-    <div class="stat right"><div class="label">Filtered</div><div class="value">{{ filtered_total | money }}</div></div>
+    {% if filter_cat or filter_pending or search %}
+    <div class="stat right"><div class="label">{{ "Found " ~ entries|length if search else "Filtered" }}</div><div class="value">{{ filtered_total | money }}</div></div>
     {% endif %}
   </div>
 </section>
 
+<form class="search-bar" method="get" action="/ledger" role="search">
+  {% if mq %}<input type="hidden" name="m" value="{{ month.key }}">{% endif %}
+  <input type="search" name="q" value="{{ search }}" placeholder="Search name or amount"
+         aria-label="Search this month's entries by name or amount"
+         enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off">
+  {% if search %}<a class="btn small" href="/ledger?{{ mq[1:] }}">Clear</a>
+  {% else %}<button class="btn small primary" type="submit">Search</button>{% endif %}
+</form>
+
 <div class="month-nav">
-  <a href="/ledger?{{ mq[1:] }}" class="{{ 'on' if not filter_cat and not filter_pending }}">All</a>
+  <a href="/ledger?{{ mq[1:] }}" class="{{ 'on' if not filter_cat and not filter_pending and not search }}">All</a>
   <a href="/ledger?pending=1{{ mq }}" class="{{ 'on' if filter_pending }}">Pending</a>
   {% for c in all_categories %}
   <a href="/ledger?cat={{ c.id }}{{ mq }}" class="{{ 'on' if filter_cat == c.id|string }}">{{ c.name }}</a>
@@ -38,7 +47,7 @@
       </a>
     </li>
     {% else %}
-    <li class="muted">No entries{% if filter_cat or filter_pending %} match this filter{% endif %}.</li>
+    <li class="muted">{% if search %}Nothing in {{ month_label(month.year, month.month) }} matches “{{ search }}”. Amounts must match exactly.{% else %}No entries{% if filter_cat or filter_pending %} match this filter{% endif %}.{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

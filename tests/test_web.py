@@ -499,3 +499,26 @@ def test_home_title_comes_from_config(tmp_path):
 def test_no_home_title_by_default(client, jan):
     page = client.get("/").text
     assert "January 2027" in page and "home-title" not in page
+
+
+def test_ledger_search_by_name_or_exact_amount(client, app, jan):
+    for desc, amount in (("Streaming Service", "15.49"), ("Corner Market", "45.10")):
+        client.post(
+            "/add",
+            data={"amount": amount, "direction": "out", "description": desc, "date": "2027-01-04"},
+        )
+    with db(app) as s:
+        ids = {t.description: t.id for t in s.scalars(select(Txn))}
+    streaming = f'href="/txn/{ids["Streaming Service"]}"'  # tap a result to open the entry
+    market = f'href="/txn/{ids["Corner Market"]}"'
+
+    page = client.get("/ledger?q=streaming").text
+    assert streaming in page and market not in page
+    assert "Found 1" in page
+    by_amount = client.get("/ledger?q=15.49").text
+    assert streaming in by_amount and market not in by_amount
+    close = client.get("/ledger?q=15.50").text
+    assert streaming not in close and market not in close
+    assert "matches “15.50”" in close
+    everything = client.get("/ledger").text  # no search: everything
+    assert streaming in everything and market in everything
