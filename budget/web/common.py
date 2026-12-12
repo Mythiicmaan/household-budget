@@ -19,6 +19,7 @@ from budget.models import Month
 from budget.money import cents_to_input, format_cents
 from budget.schedule import month_label
 from budget.services.common import get_month, live_month
+from budget.theme import title_icons
 
 templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
 TOAST_COOKIE = "hb_toast"
@@ -36,6 +37,7 @@ templates.env.filters["money"] = _money
 templates.env.filters["input_cents"] = cents_to_input
 templates.env.filters["short_date"] = _short_date
 templates.env.globals["month_label"] = month_label
+templates.env.globals["title_icons"] = title_icons  # called per page, so it follows the date
 
 
 def asset_versions() -> dict[str, str]:

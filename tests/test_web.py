@@ -478,8 +478,11 @@ def test_pages_render_in_a_process_started_before_asset_hashes(client, monkeypat
     assert "/static/app.css?v=0" in r.text
 
 
-def test_home_title_comes_from_config(tmp_path):
+def test_home_title_comes_from_config(tmp_path, monkeypatch):
     from budget.services.months import start_month as svc_start
+    from budget.web.common import templates
+
+    monkeypatch.setitem(templates.env.globals, "title_icons", lambda: None)  # a plain month
 
     (tmp_path / "config.toml").write_text(
         CONFIG.replace(
@@ -522,3 +525,26 @@ def test_ledger_search_by_name_or_exact_amount(client, app, jan):
     assert "matches “15.50”" in close
     everything = client.get("/ledger").text  # no search: everything
     assert streaming in everything and market in everything
+
+
+def test_home_title_gets_this_months_icons(tmp_path, monkeypatch):
+    from budget.services.months import start_month as svc_start
+    from budget.web.common import templates
+
+    monkeypatch.setitem(templates.env.globals, "title_icons", lambda: ("L", "R"))
+    (tmp_path / "config.toml").write_text(
+        CONFIG.replace(
+            'account_name = "Joint"', 'account_name = "Joint"\nhome_title = "Sample Budget"'
+        ),
+        encoding="utf-8",
+    )
+    app = create_app(Paths(tmp_path))
+    with local_client(app) as c:
+        with db(app) as s:
+            svc_start(s, 2027, 1, bank_balance_cents=100000)
+            s.commit()
+        page = c.get("/").text
+    assert (
+        '<span class="title-icon" aria-hidden="true">L</span>Sample Budget'
+        '<span class="title-icon" aria-hidden="true">R</span>'
+    ) in page
