@@ -3,7 +3,7 @@
 {% block content %}
 {% if home_title %}
 {% set icons = title_icons() if title_icons is defined else none %}
-<h1 class="home-title">{% if icons %}<span class="title-icon" aria-hidden="true">{{ icons[0] }}</span>{% endif %}{{ home_title }}{% if icons %}<span class="title-icon" aria-hidden="true">{{ icons[1] }}</span>{% endif %}</h1>
+<h1 class="home-title">{% if icons %}<span class="title-icon" aria-hidden="true">{{ icons[0] }}</span>{% endif %}<span class="title-text">{{ home_title }}</span>{% if icons %}<span class="title-icon" aria-hidden="true">{{ icons[1] }}</span>{% endif %}</h1>
 {% endif %}
 {% set month = sm.month %}
 {% include "_month_banner.html" %}

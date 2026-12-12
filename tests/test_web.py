@@ -495,7 +495,10 @@ def test_home_title_comes_from_config(tmp_path, monkeypatch):
         with db(app) as s:
             svc_start(s, 2027, 1, bank_balance_cents=100000)
             s.commit()
-        assert '<h1 class="home-title">Sample Budget</h1>' in c.get("/").text
+        assert (
+            '<h1 class="home-title"><span class="title-text">Sample Budget</span></h1>'
+            in c.get("/").text
+        )
         assert "home-title" not in c.get("/ledger").text  # home page only
 
 
@@ -545,6 +548,6 @@ def test_home_title_gets_this_months_icons(tmp_path, monkeypatch):
             s.commit()
         page = c.get("/").text
     assert (
-        '<span class="title-icon" aria-hidden="true">L</span>Sample Budget'
+        '<span class="title-icon" aria-hidden="true">L</span><span class="title-text">Sample Budget</span>'
         '<span class="title-icon" aria-hidden="true">R</span>'
     ) in page
