@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from budget import auth
 from budget.config import Paths, load_config
 from budget.db import PACKAGE_DIR, make_engine, make_sessionmaker, migrate, session_scope
+from budget.gitref import read_head
 from budget.money import MoneyError
 from budget.services.common import BudgetError, get_setting
 from budget.services.seed import seed_if_empty
@@ -101,6 +102,7 @@ def create_app(paths: Paths | None = None) -> FastAPI:
     app = FastAPI(
         title="Household Budget", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
+    app.state.commit = read_head().commit  # the code this process loaded, for /health
     app.mount("/static", StaticFiles(directory=str(PACKAGE_DIR / "static")), name="static")
 
     @app.middleware("http")

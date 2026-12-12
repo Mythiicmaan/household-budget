@@ -88,9 +88,11 @@ def health(request: Request, s: Session = Depends(get_db)):
 
     s.execute(select(1))
     st = backup.status(s, request.app.state.config.backup_dir)
+    commit = request.app.state.commit  # which code is running, to check a commit is live
     return {
         "status": "ok",
         "time": date.today().isoformat(),
+        "commit": commit[:10] if commit else None,
         "backup": {
             "configured": st.configured,
             "ok": st.ok,

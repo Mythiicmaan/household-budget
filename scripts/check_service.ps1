@@ -46,15 +46,18 @@ if ($listener) {
 
 try {
     $h = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/health" -TimeoutSec 5
-    Write-Host "Health:            $($h.status)" -ForegroundColor Green
+    $commit = if ($h.commit) { $h.commit } else { 'unknown' }
+    Write-Host "Health:            $($h.status) (commit $commit)" -ForegroundColor Green
     if ($h.backup.ok) { Write-Host "Backups:           OK, last $($h.backup.last_ok_at)" -ForegroundColor Green }
     else { Write-Host "Backups:           PROBLEM: $($h.backup.problem)" -ForegroundColor Red }
 } catch {
     Write-Host "Health:            no answer on http://127.0.0.1:$Port" -ForegroundColor Red
 }
 
-$log = Join-Path $DataDir 'logs\app.log'
-if (Test-Path $log) {
-    Write-Host "`nLast lines of $log"
-    Get-Content $log -Tail 8 | ForEach-Object { Write-Host "  $_" }
+foreach ($name in @('watch.log', 'app.log')) {
+    $log = Join-Path $DataDir "logs\$name"
+    if (Test-Path $log) {
+        Write-Host "`nLast lines of $log"
+        Get-Content $log -Tail 8 | ForEach-Object { Write-Host "  $_" }
+    }
 }

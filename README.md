@@ -70,7 +70,7 @@ flowchart LR
 | UI | Jinja2, HTMX, a little vanilla JS | Server-rendered and snappy, with no front-end build |
 | Data | SQLite, SQLAlchemy 2.x, Alembic | One file, easy to back up, and the schema can evolve |
 | Charts | Chart.js, vendored | Works with no CDN |
-| Quality | pytest, Ruff, GitHub Actions | 190 tests, written before the UI for money math |
+| Quality | pytest, Ruff, GitHub Actions | 200+ tests, written before the UI for money math |
 
 ```text
 budget/
@@ -81,6 +81,7 @@ budget/
   auth.py                          PIN, signed cookies, rate limit, request guards
   backup.py                        Backups, retention, and restore
   importer.py                      One-time import from the old spreadsheet
+  watch.py, gitref.py              Restarts the app when a new commit lands on main
 scripts/                           Install, restore, sample data, and the privacy check
 tests/                             pytest suite (sample data only)
 ```
@@ -133,17 +134,39 @@ python scripts\make_readme_screens.py       # redraw the screens in this README
 - a standard, non-admin local account (`budgetsvc`) that runs the app, with Modify rights only on the
   data and backup folders and Read on the code;
 - a scheduled task that starts `python -m budget` at boot, before anyone signs in, and restarts it on
-  failure;
+  failure (that command is a small watcher that also restarts the app on new commits; see below);
 - power settings so the PC never sleeps on AC power;
 - nightly backups at 2:00 AM, keeping 30 daily and 12 monthly copies.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1        # set up
 powershell -ExecutionPolicy Bypass -File .\scripts\check_service.ps1  # running? backups OK?
-powershell -ExecutionPolicy Bypass -File .\scripts\restart.ps1        # pick up new code
+powershell -ExecutionPolicy Bypass -File .\scripts\restart.ps1        # restart, watcher included
 powershell -ExecutionPolicy Bypass -File .\scripts\restore.ps1 <backup .db file>
 powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1      # undo (data untouched)
 ```
+
+### Updates go live on commit
+
+The scheduled task runs `python -m budget`, which is a small watcher
+([budget/watch.py](budget/watch.py)). It runs the server as a child process
+(`python -m budget serve --watched --port 8765`) and checks every few seconds which commit the code
+folder is on. When `main` moves to a new commit, it lets the server finish its current requests and
+starts it again on the new code, so a change shows up on the phone a few seconds after it is
+committed, with no admin window. Uncommitted edits and other branches never trigger a restart.
+
+- `/health` reports the running `commit`, so you can check that a commit is live.
+- CSS and JS links carry a hash of each file, so phones pick up style changes after a restart
+  without a hard refresh.
+- If the server stops by itself, the watcher starts it again (waiting up to a minute between quick
+  failures) and writes the last lines it printed to `logs\watch.log`. The server keeps its own
+  `logs\app.log`.
+- On Windows the server sits in a kill-on-close job, so it never outlives the watcher.
+- The watcher's own code only changes at a full restart: run `scripts\restart.ps1` from an admin
+  window, or reboot.
+- `python -m budget serve` runs the server alone, without the watcher.
+
+### Phone access
 
 Phones connect through Tailscale. Turn on **Run unattended** in Tailscale so the connection survives
 sign-outs and reboots, enable MagicDNS and HTTPS Certificates in the admin console, then run:

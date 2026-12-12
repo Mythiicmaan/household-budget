@@ -12,9 +12,11 @@
   <title>{% block title %}Budget{% endblock %}</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/app.css?v=4">
+  {# asset_v is set at startup; a process started before it existed falls back to 0 #}
+  {% set assets = asset_v if asset_v is defined else {} %}
+  <link rel="stylesheet" href="/static/app.css?v={{ assets['app.css'] | default(0) }}">
   <script src="/static/vendor/htmx.min.js" defer></script>
-  <script src="/static/app.js?v=3" defer></script>
+  <script src="/static/app.js?v={{ assets['app.js'] | default(0) }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body hx-boost="true">

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import uuid
 from collections.abc import Iterator
@@ -35,6 +36,18 @@ templates.env.filters["money"] = _money
 templates.env.filters["input_cents"] = cents_to_input
 templates.env.filters["short_date"] = _short_date
 templates.env.globals["month_label"] = month_label
+
+
+def asset_versions() -> dict[str, str]:
+    """A short hash of each hand-written static file, so phones fetch it again after a change
+    instead of using a cached copy. Computed once at startup; a commit restarts the app."""
+    return {
+        name: hashlib.sha256((PACKAGE_DIR / "static" / name).read_bytes()).hexdigest()[:10]
+        for name in ("app.css", "app.js")
+    }
+
+
+templates.env.globals["asset_v"] = asset_versions()
 
 
 def get_db(request: Request) -> Iterator[Session]:

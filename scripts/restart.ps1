@@ -1,10 +1,14 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Restart the Household Budget app so it picks up new code.
+    Restart the Household Budget app, watcher included.
 
 .DESCRIPTION
     Run from an ADMIN PowerShell window. Your data is not touched.
+
+    Day to day this isn't needed: the watcher restarts the app by itself a few seconds
+    after a new commit lands on main. Run this once to start the watcher, after changing
+    budget\watch.py or budget\gitref.py (the watcher's own code), or if the app is stuck.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\restart.ps1

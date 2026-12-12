@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import date
 
@@ -450,3 +451,28 @@ def test_check_lines_have_a_remove_button_not_a_checkbox(client, app, jan):
     client.post(f"/check/{check_id}", data={**form, f"line-{drop}-delete": "on"})
     with db(app) as s:
         assert [ln.id for ln in s.get(Paycheck, check_id).lines] == [keep]
+
+
+def test_health_reports_the_running_commit(client):
+    commit = client.get("/health").json()["commit"]  # so a commit can be checked as live
+    assert commit is None or re.fullmatch(r"[0-9a-f]{10}", commit)
+
+
+def test_static_links_carry_a_hash_of_the_file(client):
+    from budget.db import PACKAGE_DIR
+
+    page = client.get("/").text
+    for name in ("app.css", "app.js"):
+        digest = hashlib.sha256((PACKAGE_DIR / "static" / name).read_bytes()).hexdigest()[:10]
+        assert f"/static/{name}?v={digest}" in page
+
+
+def test_pages_render_in_a_process_started_before_asset_hashes(client, monkeypatch):
+    # The live server reloads templates from disk, so base.html must not fail in a process
+    # whose code predates the asset_v global (until it is restarted).
+    from budget.web.common import templates
+
+    monkeypatch.delitem(templates.env.globals, "asset_v")
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "/static/app.css?v=0" in r.text

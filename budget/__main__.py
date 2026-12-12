@@ -1,6 +1,9 @@
 """Command line entry point.
 
-python -m budget                  run the server on 127.0.0.1:8765 (what the scheduled task runs)
+python -m budget                  run the app under the watcher, which restarts it when a new
+                                  commit lands on main (what the scheduled task runs); same as
+                                  "python -m budget watch"
+python -m budget serve            run the server once on 127.0.0.1:8765, without the watcher
 python -m budget set-pin          set or change the shared PIN
 python -m budget migrate          apply database migrations
 python -m budget backup           back up the database now
@@ -11,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import logging
 import sys
+import threading
 from pathlib import Path
 
 HOST = "127.0.0.1"  # never listen on the LAN; phones come in through Tailscale
@@ -46,35 +51,67 @@ def log_config(logs_dir: Path) -> dict:
     }
 
 
+def serve(cfg, port: int, *, watched: bool = False) -> int:
+    """Run the server until it is stopped (Ctrl+C, or the watcher closing stdin)."""
+    import uvicorn
+
+    server = uvicorn.Server(
+        uvicorn.Config(
+            "budget.app:app",
+            host=HOST,
+            port=port,
+            proxy_headers=False,
+            log_config=log_config(cfg.paths.logs),
+            timeout_graceful_shutdown=10,
+        )
+    )
+    if watched:
+        threading.Thread(target=exit_when_stdin_closes, args=(server,), daemon=True).start()
+    try:
+        server.run()
+    except Exception:
+        logging.getLogger("budget").exception("The server stopped with an error")
+        raise
+    return 0 if server.started else 3  # 3: it never got going (port taken, startup failed)
+
+
+def exit_when_stdin_closes(server) -> None:
+    """Under the watcher, stdin is a pipe that it closes to ask for a clean stop."""
+    try:
+        while sys.stdin.buffer.read(1024):
+            pass
+    except (OSError, ValueError, AttributeError):
+        pass
+    server.should_exit = True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m budget")
     parser.add_argument(
         "command",
         nargs="?",
-        default="serve",
-        choices=["serve", "set-pin", "migrate", "backup", "restore"],
+        default="watch",
+        choices=["watch", "serve", "set-pin", "migrate", "backup", "restore"],
     )
     parser.add_argument("file", nargs="?", help="backup file (restore only)")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--yes", action="store_true", help="restore without asking")
+    parser.add_argument("--watched", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     from budget.config import load_config
-    from budget.db import make_engine, make_sessionmaker, migrate, session_scope
 
     cfg = load_config()
 
-    if args.command == "serve":
-        import uvicorn
+    if args.command == "watch":
+        from budget import watch  # standard library only, so a broken commit can't stop it
 
-        uvicorn.run(
-            "budget.app:app",
-            host=HOST,
-            port=args.port,
-            proxy_headers=False,
-            log_config=log_config(cfg.paths.logs),
-        )
-        return 0
+        return watch.run(cfg.paths.logs, args.port)  # its own watch.log; the server owns app.log
+
+    if args.command == "serve":
+        return serve(cfg, args.port, watched=args.watched)
+
+    from budget.db import make_engine, make_sessionmaker, migrate, session_scope
 
     if args.command == "restore":
         from budget import backup
