@@ -18,7 +18,12 @@ def test_every_listed_month_is_real_and_has_two_icons():
         assert len(icons) == 2 and all(icons)
 
 
-def test_unlisted_month_has_none():
-    unlisted = [m for m in range(1, 13) if m not in MONTH_ICONS]
-    for m in unlisted:
-        assert title_icons(date(2027, m, 1)) is None
+def test_every_month_has_icons_and_they_follow_the_date():
+    assert sorted(MONTH_ICONS) == list(range(1, 13))
+    assert title_icons(date(2027, 10, 31)) == ("\N{JACK-O-LANTERN}", "\N{GHOST}")
+    assert title_icons(date(2027, 11, 1)) == ("\N{TURKEY}", "\N{PIE}")
+
+
+def test_a_month_left_out_gets_none(monkeypatch):
+    monkeypatch.delitem(MONTH_ICONS, 6)
+    assert title_icons(date(2027, 6, 1)) is None
