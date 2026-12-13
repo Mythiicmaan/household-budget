@@ -551,3 +551,69 @@ def test_home_title_gets_this_months_icons(tmp_path, monkeypatch):
         '<span class="title-icon" aria-hidden="true">L</span><span class="title-text">Sample Budget</span>'
         '<span class="title-icon" aria-hidden="true">R</span>'
     ) in page
+
+
+def test_guess_category_as_you_type(client, app, jan):
+    with db(app) as s:
+        gas = s.scalar(select(Category).where(Category.name == "Gas")).id
+    for day in ("04", "11"):
+        client.post(
+            "/add",
+            data={
+                "amount": "40",
+                "direction": "out",
+                "description": f"Alex Car Gas 1-{day}-27",
+                "category_id": str(gas),
+                "date": f"2027-01-{day}",
+            },
+        )
+    assert client.get("/api/guess-category?d=Sam car gas 1-18-27").json() == {"category_id": gas}
+    assert client.get("/api/guess-category?d=Bike repair").json() == {"category_id": None}
+    assert client.get("/api/guess-category").json() == {"category_id": None}
+
+
+def test_guess_category_needs_sign_in(app):
+    with phone_client(app) as c:
+        assert c.get("/api/guess-category?d=gas").status_code == 401
+
+
+def test_needs_a_category_list_and_one_tap_filing(client, app, jan):
+    with db(app) as s:
+        gas = s.scalar(select(Category).where(Category.name == "Gas")).id
+    entries = [("Alex Car Gas 1-04-27", str(gas)), ("Sam Car Gas 1-05-27", str(gas))]
+    entries += [("Sam Car Gas 1-12-27", ""), ("Bike repair", "")]
+    for desc, cat in entries:
+        client.post(
+            "/add",
+            data={"amount": "30", "direction": "out", "description": desc, "category_id": cat},
+        )
+    client.post("/add", data={"amount": "50", "direction": "in", "description": "Refund"})
+    with db(app) as s:
+        ids = {t.description: t.id for t in s.scalars(select(Txn))}
+
+    home = client.get("/").text
+    assert "2 entries need a category" in home and "/ledger?cat=needs" in home
+
+    page = client.get("/ledger?cat=needs").text
+    assert "Needs a category (2)" in page
+    assert f'href="/txn/{ids["Sam Car Gas 1-12-27"]}"' in page
+    assert f'href="/txn/{ids["Bike repair"]}"' in page
+    assert f'href="/txn/{ids["Refund"]}"' not in page  # money in doesn't need one
+    assert "File under Gas" in page  # guessed for the gas entry only
+    assert page.count("File under") == 1 and "Pick a category" in page
+
+    r = client.post(
+        f"/txn/{ids['Sam Car Gas 1-12-27']}/category",
+        data={"category_id": str(gas)},
+        headers={"referer": "http://localhost:8765/ledger?cat=needs"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/ledger?cat=needs"
+    with db(app) as s:
+        assert s.get(Txn, ids["Sam Car Gas 1-12-27"]).category_id == gas
+    assert "1 entry needs a category" in client.get("/").text
+
+    client.post(f"/txn/{ids['Bike repair']}/category", data={"category_id": str(gas)})
+    assert "need a category" not in client.get("/").text
+    assert "needs a category" not in client.get("/").text
+    assert "Everything typed in this month has a category." in client.get("/ledger?cat=needs").text

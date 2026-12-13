@@ -5,12 +5,13 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from budget.models import Category, Month, Txn
 from budget.money import MoneyError, parse_money
-from budget.services import cards, ledger, months, summary
+from budget.services import cards, categorize, ledger, months, summary
 from budget.services.common import BudgetError, active_txns_query, month_for_date
 from budget.web.common import (
     back_url,
@@ -43,6 +44,9 @@ def dashboard(request: Request, m: str | None = None, s: Session = Depends(get_d
         return render(request, "welcome.html", {"s": s, "preview": months.next_month_preview(s)})
     summ = summary.month_summary(s, month)
     preview = months.next_month_preview(s)
+    needs_category = sum(
+        categorize.needs_category(t) for t in s.scalars(active_txns_query(month.id))
+    )
     days_left = None
     if not month.is_history:
         from budget.schedule import month_bounds
@@ -59,6 +63,7 @@ def dashboard(request: Request, m: str | None = None, s: Session = Depends(get_d
             "show_start_next": days_left is not None and days_left <= 3,
             "card_total": cards.total_active_balance(s),
             "qs": month_qs(month, None),
+            "needs_category": needs_category,
         },
     )
 
@@ -137,7 +142,10 @@ def ledger_page(
     running = sum(t.amount_cents for t in entries)
     shown = entries
     cat_id = int(cat) if cat and cat.isdigit() else None
-    if cat == "uncat":
+    needs = [t for t in entries if categorize.needs_category(t)]
+    if cat == "needs":
+        shown = needs
+    elif cat == "uncat":
         shown = [t for t in shown if t.category_id is None]
     elif cat_id:
         shown = [t for t in shown if t.category_id == cat_id]
@@ -146,6 +154,14 @@ def ledger_page(
     search = (q or "").strip()[:100]
     shown = ledger.search_txns(shown, search)
     cats = list(s.scalars(select(Category).order_by(Category.sort_order, Category.id)))
+    guesses = {}
+    if cat == "needs" and shown:
+        guesser = categorize.guesser_for(s)
+        by_id = {c.id: c for c in cats}
+        for t in shown:
+            guess = by_id.get(guesser.guess(t.description))
+            if guess is not None:
+                guesses[t.id] = guess
     return render(
         request,
         "ledger.html",
@@ -158,10 +174,36 @@ def ledger_page(
             "filter_cat": cat,
             "filter_pending": checkbox(pending),
             "search": search,
+            "needs_count": len(needs),
+            "guesses": guesses,
             "all_categories": cats,
             "all_months": months.all_months(s),
         },
     )
+
+
+@router.get("/api/guess-category")
+def guess_category(d: str = "", s: Session = Depends(get_db)):
+    """Quick add asks this as you type a description; the answer lights up a chip."""
+    return JSONResponse({"category_id": categorize.guesser_for(s).guess(d[:200])})
+
+
+@router.post("/txn/{txn_id}/category")
+def set_txn_category(
+    txn_id: int,
+    request: Request,
+    category_id: str | None = Form(None),
+    s: Session = Depends(get_db),
+):
+    """One-tap filing from the ledger's "Needs a category" list."""
+    txn = s.get(Txn, txn_id) or _404()
+    cat = s.get(Category, _opt_int(category_id)) if _opt_int(category_id) else None
+    if category_id and cat is None:
+        raise BudgetError("That category no longer exists.")
+    ledger.update_txn(s, txn, category_id=cat.id if cat else None)
+    label = txn.description or "Entry"
+    msg = f"{label} filed under {cat.name}" if cat else f"{label} has no category now"
+    return redirect(back_url(request, "/ledger"), msg)
 
 
 @router.get("/txn/{txn_id}")

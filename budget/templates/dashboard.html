@@ -61,6 +61,10 @@
 </section>
 {% endif %}
 
+{% if needs_category is defined and needs_category %}
+<a class="banner info row" href="/ledger?cat=needs{{ '&' ~ qs[1:] if qs }}"><span>{{ needs_category }} {{ 'entry needs' if needs_category == 1 else 'entries need' }} a category</span><strong>Sort →</strong></a>
+{% endif %}
+
 {% if sm.next_check %}
 <section class="card">
   <div class="row"><h2>Next paycheck</h2><a class="small" href="/checks{{ qs }}">All checks →</a></div>

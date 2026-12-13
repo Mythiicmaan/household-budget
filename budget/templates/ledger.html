@@ -26,6 +26,10 @@
 <div class="month-nav">
   <a href="/ledger?{{ mq[1:] }}" class="{{ 'on' if not filter_cat and not filter_pending and not search }}">All</a>
   <a href="/ledger?pending=1{{ mq }}" class="{{ 'on' if filter_pending }}">Pending</a>
+  {% set needs_n = needs_count if needs_count is defined else 0 %}
+  {% if needs_n or filter_cat == 'needs' %}
+  <a href="/ledger?cat=needs{{ mq }}" class="{{ 'on' if filter_cat == 'needs' }}">Needs a category ({{ needs_n }})</a>
+  {% endif %}
   {% for c in all_categories %}
   <a href="/ledger?cat={{ c.id }}{{ mq }}" class="{{ 'on' if filter_cat == c.id|string }}">{{ c.name }}</a>
   {% endfor %}
@@ -45,9 +49,23 @@
         </span>
         <span class="amt {{ 'pos' if t.amount_cents > 0 else 'neg' }}">{{ t.amount_cents | money(true) }}</span>
       </a>
+      {% if filter_cat == 'needs' and not month.locked %}
+      {% set guess = guesses.get(t.id) if guesses is defined else none %}
+      <div class="quick-file">
+        {% if guess %}
+        <form method="post" action="/txn/{{ t.id }}/category">
+          <input type="hidden" name="category_id" value="{{ guess.id }}">
+          <button class="btn small primary" type="submit">File under {{ guess.name }}</button>
+        </form>
+        <a class="btn small" href="/txn/{{ t.id }}">Other…</a>
+        {% else %}
+        <a class="btn small" href="/txn/{{ t.id }}">Pick a category…</a>
+        {% endif %}
+      </div>
+      {% endif %}
     </li>
     {% else %}
-    <li class="muted">{% if search %}Nothing in {{ month_label(month.year, month.month) }} matches “{{ search }}”. Amounts must match exactly.{% else %}No entries{% if filter_cat or filter_pending %} match this filter{% endif %}.{% endif %}</li>
+    <li class="muted">{% if search %}Nothing in {{ month_label(month.year, month.month) }} matches “{{ search }}”. Amounts must match exactly.{% else %}{% if filter_cat == 'needs' %}Everything typed in this month has a category.{% else %}No entries{% if filter_cat or filter_pending %} match this filter{% endif %}.{% endif %}{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

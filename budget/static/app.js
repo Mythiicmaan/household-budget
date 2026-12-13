@@ -34,20 +34,38 @@
       });
     });
 
-    // Description autocomplete picks that description's usual category.
-    var mapEl = document.getElementById("desc-map");
-    var descMap = {};
-    try { descMap = mapEl ? JSON.parse(mapEl.textContent) : {}; } catch (_) { descMap = {}; }
+    // As you type a description, light up the category it was usually filed under.
+    // Once you tap a chip yourself, guessing stops for that form.
     root.querySelectorAll("input[data-desc]").forEach(function (inp) {
-      inp.addEventListener("change", function () {
-        var form = inp.form;
-        var cat = descMap[inp.value.trim().toLowerCase()];
-        if (!cat || !form) return;
-        var chosen = form.querySelector("input[name=category_id]:checked");
-        if (chosen && chosen.value !== "") return;
-        var chip = form.querySelector("input[name=category_id][value='" + cat + "']");
-        if (chip) chip.checked = true;
+      var form = inp.form;
+      if (!form) return;
+      var timer = null;
+      var seq = 0;
+      var radios = form.querySelectorAll("input[name=category_id]");
+      radios.forEach(function (r) {
+        r.addEventListener("click", function () { form.dataset.catPicked = "1"; });
       });
+      function setChip(cat) {
+        var target = form.querySelector("input[name=category_id][value='" + cat + "']");
+        if (!target) return;
+        target.checked = true;
+        radios.forEach(function (o) { o.dataset.was = (o === target && cat !== "") ? "1" : "0"; });
+      }
+      function ask() {
+        if (form.dataset.catPicked === "1") return;
+        var text = inp.value.trim();
+        var mine = ++seq;
+        if (!text) { setChip(""); return; }
+        fetch("/api/guess-category?d=" + encodeURIComponent(text), { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data || mine !== seq || form.dataset.catPicked === "1") return;
+            setChip(data.category_id ? String(data.category_id) : "");
+          })
+          .catch(function () {});
+      }
+      inp.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(ask, 250); });
+      inp.addEventListener("change", function () { clearTimeout(timer); ask(); });
     });
 
     // Tap a selected category chip again to clear it.

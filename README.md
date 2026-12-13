@@ -27,7 +27,11 @@ logins, and no bank connections: every number is typed in by a person, on purpos
   end-of-month balance with a breakdown, soft budgets, the next paycheck, everything still to pay,
   and items that haven't cleared the bank.
 - **Quick add:** built for one hand and under 10 seconds. The number pad opens immediately,
-  descriptions autocomplete and pick their usual category, and a double tap can't create a duplicate.
+  descriptions autocomplete, and a double tap can't create a duplicate. As you type, the category
+  chip lights up from how similar entries were filed before; dates and numbers are ignored, so
+  "Sam Parking 1-12" finds "Alex Parking 1-05". Tap the chip to change it.
+- **Needs a category:** the dashboard counts hand-typed spending with no category and links to a
+  ledger list where each entry offers its guessed category as a one-tap fix.
 - **Paycheck plans:** each check lists what it covers, and the remainder updates live as you type.
   Checks are generated from pay schedules, including 5-Friday months, and one-off checks can be added.
 - **Bills:** marking a bill paid writes its ledger entry, so nothing is entered twice. Amounts can

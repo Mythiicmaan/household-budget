@@ -149,7 +149,6 @@ def quick_add_context(s: Session) -> dict:
         "categories": cats,
         "cards": cards.active_cards(s),
         "descriptions": descs,
-        "desc_map": json.dumps({d.lower(): c for d, c in descs if c}),
     }
 
 
